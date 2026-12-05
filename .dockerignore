@@ -1,0 +1,11 @@
+.git
+.github
+benchmarks
+tests
+docs
+*.md
+!patches/README.md
+__pycache__
+*.pyc
+.env
+*.log
