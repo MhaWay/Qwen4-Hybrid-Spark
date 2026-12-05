@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Benchmark results (generated at run time; published results live in
+# benchmarks/ and are committed explicitly)
+benchmarks/results/
+
+# Editors / OS
+.DS_Store
+*.swp
+
+# Never commit credentials or local env files
+.env
+*.pem
+*.key
+
+# Local image tags are not tracked
