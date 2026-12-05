@@ -369,9 +369,12 @@ This repository's original code and documentation are Apache-2.0
 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Third-party components keep
 their own licenses (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
-The original NVIDIA Developer Forums thread where these patches and results
-were published could not be located on this system; its URL is therefore not
-linked here rather than invented.
+## Community discussion
+
+- Original discovery thread (SM121a workaround history, MTP experiments):
+  https://forums.developer.nvidia.com/t/howto-qwen4-35b-a3b-on-dgx-spark-with-nvfp4-kv-cache-1m-context-and-mtp-sm121a-workaround-for-vllm/391203
+- Current thread (Hybrid DFlash2-3 configuration and results):
+  https://forums.developer.nvidia.com/t/qwen4-35b-a3b-hybrid-dflash2-3-on-dgx-spark-native-sm121a-nvfp4-kv-cache-1m-context-dflash2-speculative-decoding-vllm/391227
 
 ## Roadmap
 
