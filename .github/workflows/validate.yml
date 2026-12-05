@@ -1,0 +1,62 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bash syntax checks
+        run: |
+          for f in launch.sh build.sh download.sh stop.sh status.sh verify.sh benchmark.sh scripts/preflight.sh tests/test_launch.sh; do
+            bash -n "$f"
+          done
+
+      - name: ShellCheck
+        uses: ludeeus/action-shellcheck@2.0.0
+        with:
+          severity: error
+
+      - name: Python syntax checks
+        run: |
+          python3 -m py_compile patches/patch_sm121.py scripts/export_tokenizer.py scripts/smoke_test.py
+
+      - name: Argument parser tests (dry-run only)
+        run: |
+          bash tests/test_launch.sh
+        env:
+          # dry-run never touches docker; the container-creation check is
+          # skipped when docker is unavailable on the runner
+          CI: "1"
+
+  docker-build-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image (arm64 via QEMU; static checks inside Dockerfile)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          load: false
+          tags: qwen4-hybrid-spark:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # NOTE: GPU verification (SM121a kernel compilation, NVFP4 KV, DFlash2
+  # speculative decoding, endpoint readiness) requires real NVIDIA GB10
+  # hardware and CANNOT run in GitHub Actions. It must be performed on a
+  # DGX Spark and reported manually. A successful CI build does not
+  # constitute GPU verification.
