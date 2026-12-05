@@ -1,0 +1,6 @@
+[quick] prose_t0  : median= 73.54 tok/s (sd=2.65) ttft=0.088s runs=[70.5, 73.54, 75.79]
+[quick] code_t0   : median= 97.81 tok/s (sd=3.49) ttft=0.073s runs=[97.81, 97.93, 91.83]
+[quick] image_t0  : median= 83.76 tok/s (sd=3.11) ttft=0.137s runs=[79.55, 83.76, 85.63]
+[quick] prose_t1  : median= 68.25 tok/s (sd=1.91) ttft=0.088s runs=[66.55, 68.25, 70.37]
+[quick] code_t1   : median= 89.09 tok/s (sd=3.59) ttft=0.074s runs=[89.09, 90.87, 83.95]
+[quick] image_t1  : median= 75.68 tok/s (sd=8.27) ttft=0.138s runs=[75.68, 74.83, 89.56]

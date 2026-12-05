@@ -1,0 +1,82 @@
+{
+  "benchmark": "qwen4_matrix_v1",
+  "timestamp_utc": "2026-12-05T17:38:48Z",
+  "url": "http://127.0.0.1:8000",
+  "model": "qwen4-35b",
+  "salt": 92178,
+  "mem_available_gib": {
+    "start": 48.59,
+    "end": 48.38
+  },
+  "freeze_hashes": {
+    "common.py": "904668d1fa177df9f3ef0e02e1462f1cc8a6a316cdcf43c3f31bfe254df5be1d",
+    "bench_quick.py": "2e5ea0783fbc3ea40ecb60b2ae4703405a4c68e1088acb3532433b7fcea90fb0",
+    "bench_realistic.py": "d9733dfe62b191d2ce0ffd9dbe3b732f5de31df455027068996e99d0ee78e931",
+    "bench_matrix.py": "a498d32204ffcdb5725f4e53fbdbee7f3013cb641b79bec395d1ca926a097998",
+    "gate_lossless.py": "4911428302f493c10a71c0485bf552b674bdef16acb3d724e7575bb9da56c6fe",
+    "gate_quality.py": "c11ca54a0434355dd7210783db4aba91be2a81253d0ea384acc46f880b73de0c"
+  },
+  "context": {
+    "ctx_4k": {
+      "target_tokens": 4000,
+      "prompt_tokens": 9186,
+      "cached_tokens": 0,
+      "completion_tokens": 512,
+      "ttft_s": 2.039,
+      "prefill_tok_s": 4505.1,
+      "decode_tok_s": 74.77,
+      "needle_found": true,
+      "finish_reason": "length"
+    },
+    "ctx_32k": {
+      "target_tokens": 32000,
+      "prompt_tokens": 73206,
+      "cached_tokens": 0,
+      "completion_tokens": 512,
+      "ttft_s": 16.1766,
+      "prefill_tok_s": 4525.4,
+      "decode_tok_s": 68.14,
+      "needle_found": true,
+      "finish_reason": "length"
+    },
+    "ctx_100k": {
+      "target_tokens": 100000,
+      "prompt_tokens": 228765,
+      "cached_tokens": 0,
+      "completion_tokens": 512,
+      "ttft_s": 53.5568,
+      "prefill_tok_s": 4271.5,
+      "decode_tok_s": 68.5,
+      "needle_found": true,
+      "finish_reason": "length"
+    }
+  },
+  "concurrency": {
+    "conc_4": {
+      "concurrency": 4,
+      "median_agg_tok_s": 176.69,
+      "median_per_req_tok_s": 45.22,
+      "agg_runs": [
+        174.99,
+        178.38
+      ],
+      "per_req_runs": [
+        44.26,
+        46.17
+      ]
+    },
+    "conc_8": {
+      "concurrency": 8,
+      "median_agg_tok_s": 252.55,
+      "median_per_req_tok_s": 32.9,
+      "agg_runs": [
+        245.72,
+        259.38
+      ],
+      "per_req_runs": [
+        32.27,
+        33.52
+      ]
+    }
+  }
+}
