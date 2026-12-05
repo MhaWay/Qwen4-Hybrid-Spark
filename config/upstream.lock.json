@@ -1,0 +1,49 @@
+{
+  "_comment": "Upstream components this recipe builds on, pinned to immutable references. Nothing here is redistributed by this repository; patches are fetched at build time and verified by SHA-256.",
+  "base_image": {
+    "image": "vllm/vllm-openai:qwen4",
+    "digest": "sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286",
+    "arch": "linux/arm64",
+    "verified": "2026-12-05 via docker image inspect on the DGX Spark host",
+    "notes": "Multi-arch manifest; the ARM64 child digest above is the one resolved on this host. vLLM build commit f247de72ba79b767ef778ec3b8ae042f77f56c13, image version v0.1.dev26393+gf247de72b, CUDA 13.2.1, Python 3.14."
+  },
+  "vllm": {
+    "version": "0.1.dev26393+gf247de72b",
+    "build_commit": "f247de72ba79b767ef778ec3b8ae042f77f56c13",
+    "license": "Apache-2.0"
+  },
+  "flashinfer": {
+    "version": "0.7.6",
+    "license": "Apache-2.0",
+    "verified": "2026-12-05 inside the running container (flashinfer.__version__)"
+  },
+  "dflash2_taps_patch": {
+    "source": "https://github.com/prestonlogan/Qwen4-35B-Single-DGX-Spark",
+    "path": "tools/apply_dflash2_taps.py",
+    "commit": "2020f8c51f7de00775e4025660fffc49d3cfcbda",
+    "blob_sha": "878c06af634cb53842febdb27b7eb21b1a4acc09",
+    "sha256": "6ad709be41efe12aac876d7b92576bfdd0839d0f891bb69461d163dd0c85768b",
+    "author": "Preston Logan",
+    "license": "The upstream repository carries NO license file. It is therefore NOT redistributed by this repository. build.sh downloads it from the immutable commit above, verifies the SHA-256, and applies it inside the build. If the fetch fails, the build stops.",
+    "local_copy_identical": "The copy under the development host benchmark checkout  on the development host is byte-identical to the upstream file at the pinned commit (verified 2026-12-05)."
+  },
+  "benchmark_tools": {
+    "preston_bench": {
+      "source": "https://github.com/prestonlogan/Qwen4-35B-Single-DGX-Spark",
+      "commit": "2020f8c51f7de00775e4025660fffc49d3cfcbda",
+      "license": "none declared - fetched upstream, not redistributed",
+      "freeze_file": "bench/FREEZE.sha256"
+    },
+    "tool_eval_bench": {
+      "version": "3.2.0",
+      "source": "https://github.com/SeraphimSerapis/tool-eval-bench",
+      "license": "MIT"
+    },
+    "llama_benchy": {
+      "version": "0.4.0",
+      "source": "https://github.com/eugr/llama-benchy",
+      "license": "MIT",
+      "note": "The venv used for the published results contained 0.4.1.dev1+ge9be34457; benchmark.sh pins the 0.4.0 release tag. Results in benchmarks/ were produced with the dev build; re-run before citing exact numbers for 0.4.0."
+    }
+  }
+}

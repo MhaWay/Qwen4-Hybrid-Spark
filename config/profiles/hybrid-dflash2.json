@@ -1,0 +1,28 @@
+{
+  "name": "hybrid-dflash2",
+  "description": "Validated baseline: DFlash2-3 speculative decoding, NVFP4 target KV cache (25 GiB), BF16 target and draft LM heads, full 1,048,576-token context, Engram disk offload.",
+  "spec_method": "dflash2",
+  "spec_tokens": 3,
+  "spec": {
+    "method": "dflash",
+    "num_speculative_tokens": 3,
+    "draft_sample_method": "probabilistic",
+    "rejection_sample_method": "block",
+    "kv_cache_dtype": "bfloat16",
+    "quantization_config": {
+      "targets": {
+        "re:.*\\.mlp\\.(gate_up_proj|down_proj)$": "nvfp4_weight_only",
+        "re:.*\\.fc$": "nvfp4_weight_only"
+      }
+    }
+  },
+  "block_size": 2304,
+  "kv_cache_gib": 25,
+  "kv_cache_dtype": "nvfp4",
+  "indexer_kv_dtype": "fp8",
+  "gpu_memory_utilization": 0.65,
+  "engram": "disk",
+  "moe_backend": "marlin",
+  "context": "auto",
+  "notes": "draft_lm_head_quantization is deliberately NOT set: the default keeps both LM heads BF16 and avoids the vocabulary trimming code path in the taps patch."
+}

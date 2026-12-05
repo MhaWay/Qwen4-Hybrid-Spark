@@ -1,0 +1,19 @@
+{
+  "name": "hybrid-mtp1",
+  "description": "Historical baseline: native MTP1 with index sharing, draft LM head FP8 (as historically measured), target LM head BF16, NVFP4 target KV cache.",
+  "spec_method": "mtp1",
+  "spec_tokens": 1,
+  "spec": {
+    "method": "mtp",
+    "num_speculative_tokens": 1
+  },
+  "block_size": 2304,
+  "kv_cache_gib": 25,
+  "kv_cache_dtype": "nvfp4",
+  "indexer_kv_dtype": "fp8",
+  "gpu_memory_utilization": 0.65,
+  "engram": "disk",
+  "moe_backend": "marlin",
+  "context": "auto",
+  "notes": "PRECISION DIFFERENCE vs hybrid-dflash2: this profile quantizes the draft LM head to FP8 (draft_lm_head_quantization=fp8) as in the historically measured configuration. With the taps patch this can also touch the target LM head and enable vocabulary trimming - do not use it if you need BF16 heads and full vocabulary. Measured KV capacity for this variant: 3,816,655 tokens (from its init log). Do not enable automatically."
+}

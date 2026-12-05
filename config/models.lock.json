@@ -1,0 +1,21 @@
+{
+  "_comment": "Immutable revisions used by the validated Hybrid DFlash2-3 configuration. Verified against the running qwen4-nvfp4 container on 2026-12-05. Override with care: different revisions are NOT validated.",
+  "target_model": {
+    "repo": "RadixArk/Qwen4-35B-A3B-NVFP4",
+    "revision": "7d83fac3c8f038eebf69d6373e332853fb5001a7",
+    "license": "apache-2.0 (per Hugging Face model card)",
+    "notes": "NVFP4 quantized target checkpoint (ModelOpt). 43.66 GiB checkpoint."
+  },
+  "tokenizer": {
+    "repo": "Qwen/Qwen4-35B-A3B",
+    "revision": "849378c8db0d4537b7c6731738147378729d8920",
+    "license": "apache-2.0 (per Hugging Face model card)",
+    "notes": "Custom tiktoken-based tokenizer (248,320 vocab entries in tiktoken.model; 248,044 base entries in exported Fast tokenizer.json plus added tokens). Requires trust_remote_code (encoding_qwen4.py / tokenization_qwen4.py)."
+  },
+  "draft_model": {
+    "repo": "RadixArk/Qwen4-35B-A3B-Dflash2",
+    "revision": "cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7",
+    "license": "NOT DECLARED on the model card. The card states it is a DFlash2 draft for Qwen4-35B-A3B (base model Qwen/Qwen4-35B-A3B, apache-2.0). Treat redistribution as unlicensed until RadixArk clarifies; the launcher only downloads it, it is not redistributed here.",
+    "notes": "BF16 draft checkpoint, 5 causal GQA layers, 395,158,784 params, 0.74 GiB. Target taps layers 19,23,27,31,35; draft block_size 8; mask token <|MASK|> (id 248077)."
+  }
+}

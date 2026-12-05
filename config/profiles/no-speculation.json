@@ -1,0 +1,15 @@
+{
+  "name": "no-speculation",
+  "description": "Diagnostic mode: no speculative decoding at all. No speculative-config is passed to vLLM.",
+  "spec_method": "none",
+  "spec_tokens": 0,
+  "block_size": 2304,
+  "kv_cache_gib": 25,
+  "kv_cache_dtype": "nvfp4",
+  "indexer_kv_dtype": "fp8",
+  "gpu_memory_utilization": 0.65,
+  "engram": "disk",
+  "moe_backend": "marlin",
+  "context": "auto",
+  "notes": "No benchmark numbers in this repository were produced in this mode; do not attribute benchmark results to it."
+}
