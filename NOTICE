@@ -1,0 +1,21 @@
+Qwen4-Hybrid-Spark
+Copyright 2026 MhaWay
+
+This product includes software developed at the NVIDIA DGX Spark ecosystem
+(GB10 / SM121a platform), vLLM (https://github.com/vllm-project/vllm,
+Apache-2.0), FlashInfer (https://github.com/flashinfer-ai/flashinfer,
+Apache-2.0), the Qwen Team (Apache-2.0 models), RadixArk (NVFP4 and DFlash2
+checkpoints), Preston Logan (DFlash2 hidden-state taps implementation,
+https://github.com/prestonlogan/Qwen4-35B-Single-DGX-Spark), Tool-Eval Bench
+(MIT) and llama-benchy (MIT).
+
+The SM121a NVFP4 compatibility patch (patches/patch_sm121.py) and the
+launcher, Dockerfile, benchmark harness and documentation in this repository
+are original work of this project and are licensed under Apache-2.0
+(see LICENSE).
+
+The DFlash2 taps patch by Preston Logan is NOT redistributed in this
+repository; it is fetched at build time from the immutable upstream commit
+2020f8c51f7de00775e4025660fffc49d3cfcbda with SHA256 verification, because
+the upstream repository does not carry a license file. See
+THIRD_PARTY_NOTICES.md and patches/README.md.
