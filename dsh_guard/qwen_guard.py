@@ -25,9 +25,13 @@ def configure(body, retry=False):
     if isinstance(thinking,dict):
         thinking = thinking.get("type")
     enabled = kw.pop("enable_thinking",data.pop("enable_thinking",thinking))
-    raw = data.get("reasoning_effort") or kw.pop("reasoning_effort",None)
-    kw.pop("reasoning_effort",None)
-    if enabled in (False,"disabled","off"):
+    nested = data.get("reasoning")
+    effort = nested.get("effort") if isinstance(nested,dict) else None
+    if effort:
+        data.pop("reasoning")
+    template = kw.pop("reasoning_effort",None)
+    raw = data.get("reasoning_effort") or effort or template
+    if not raw and enabled in (False,"disabled","off"):
         raw = "off"
     if not raw:
         raw = "high" if enabled in (True,"enabled","on") else "off"
@@ -70,6 +74,7 @@ class Watch:
         self.content=self.reason=""
         self.tool=False
         self.checked=0
+        self.reason_chars=0
         self.lead=True
 
     def feed(self,obj):
@@ -81,6 +86,7 @@ class Watch:
             reason=part.get("reasoning") or part.get("reasoning_content") or ""
             if not isinstance(content,str) or not isinstance(reason,str):
                 continue
+            self.reason_chars+=len(reason)
             if self.off and (reason or TAG.search(self.content[-12:]+content)):
                 return "reasoning leak"
             if self.off and self.lead and LEAD.search(self.content+content):
@@ -193,7 +199,11 @@ class QwenGuard:
                 data=configure(original,retry)
             except (TypeError,ValueError):
                 return await attempt(bytes(raw),None)
-            status=await attempt(json.dumps(data).encode(),Watch(data["reasoning_effort"]=="none"))
+            watch=Watch(data["reasoning_effort"]=="none")
+            source=next((k for k in ("reasoning_effort","reasoning","chat_template_kwargs","thinking","enable_thinking") if k in original),"default")
+            LOG.info("Qwen guard: source=%s effective=%s budget=%s retry=%s",source,data["reasoning_effort"],data.get("thinking_token_budget",0),retry)
+            status=await attempt(json.dumps(data).encode(),watch)
+            LOG.info("Qwen guard: effective=%s reasoning_chars=%d retry=%s",data["reasoning_effort"],watch.reason_chars,retry)
             if not status: return
             why,sent,tool=status
             LOG.warning("Qwen guard: %s retry=%s sent=%s tool=%s",why,retry,sent,tool)
