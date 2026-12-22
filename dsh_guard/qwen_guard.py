@@ -8,7 +8,7 @@ from contextlib import suppress
 LOG = logging.getLogger("uvicorn.error")
 LEVELS = {"off":"none","none":"none","minimal":"low","low":"low",
           "medium":"high","high":"high","xhigh":"xhigh","max":"xhigh"}
-BUDGET = {"low":1024,"high":8192,"xhigh":32768}
+BUDGET = {"low":4096,"high":32768,"xhigh":65536}
 META = re.compile(
     r"\b(?:i (?:need to|should|must|have to|will)|let me|time to|i'm|i am|"
     r"stop|enough|devo|ora|basta|sto|bisogna)\b[^.!?\n]{0,50}?"
