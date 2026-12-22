@@ -6,9 +6,15 @@ from install_guard import guarded_cmd
 
 class Settings(unittest.TestCase):
     def test_efforts(self):
-        for level,expected,budget in [('off','none',None),('none','none',None),('minimal','low',1024),('low','low',1024),('medium','high',8192),('high','high',8192),('xhigh','xhigh',32768),('max','xhigh',32768)]:
+        for level,expected,budget in [('off','none',None),('none','none',None),('minimal','low',4096),('low','low',4096),('medium','high',32768),('high','high',32768),('xhigh','xhigh',65536),('max','xhigh',65536)]:
             r=configure(dict(reasoning_effort=level))
             self.assertEqual((r['reasoning_effort'],r.get('thinking_token_budget')),(expected,budget))
+    def test_xhigh_limits(self):
+        for limit,expected in [(65536,49152),(131072,65536)]:
+            r=configure(dict(reasoning_effort='xhigh',max_completion_tokens=limit))
+            self.assertEqual(r['thinking_token_budget'],expected)
+        self.assertEqual(configure(dict(reasoning_effort='high',thinking_token_budget=2048))['thinking_token_budget'],2048)
+
     def test_dsh(self):
         self.assertEqual(configure({})['reasoning_effort'],'none')
         self.assertEqual(configure({'thinking':{'type':'disabled'}})['reasoning_effort'],'none')
