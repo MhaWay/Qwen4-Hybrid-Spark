@@ -9,6 +9,25 @@ class Settings(unittest.TestCase):
         for level,expected,budget in [('off','none',None),('none','none',None),('minimal','low',4096),('low','low',4096),('medium','high',32768),('high','high',32768),('xhigh','xhigh',65536),('max','xhigh',65536)]:
             r=configure(dict(reasoning_effort=level))
             self.assertEqual((r['reasoning_effort'],r.get('thinking_token_budget')),(expected,budget))
+    def test_template_flag_matches_mapped_effort(self):
+        for body,retry,expected in [
+            ({},False,False),
+            (dict(reasoning_effort='off'),False,False),
+            (dict(reasoning_effort='none',chat_template_kwargs=dict(enable_thinking=True)),False,False),
+            (dict(reasoning_effort='high',enable_thinking=False),False,False),
+            (dict(reasoning_effort='low'),False,True),
+            (dict(reasoning_effort='high'),False,True),
+            (dict(reasoning_effort='xhigh'),False,True),
+            (dict(reasoning_effort='high',chat_template_kwargs=dict(enable_thinking=True)),True,False),
+        ]:
+            with self.subTest(body=body,retry=retry):
+                out=configure(body,retry)
+                self.assertIs(out['chat_template_kwargs']['enable_thinking'],expected)
+                self.assertEqual(out['reasoning_effort']=='none',not expected)
+                self.assertNotIn('enable_thinking',out)
+                if not expected:
+                    self.assertNotIn('thinking_token_budget',out)
+
     def test_xhigh_limits(self):
         for limit,expected in [(65536,49152),(131072,65536)]:
             r=configure(dict(reasoning_effort='xhigh',max_completion_tokens=limit))
