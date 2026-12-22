@@ -40,6 +40,8 @@ def configure(body, retry=False):
         data.pop("request_id",None)
     off = level == "none"
     data["reasoning_effort"] = level
+    # Keep template defaults consistent with the server map (none -> off), including retries.
+    kw["enable_thinking"] = not off
     if off:
         kw["preserve_thinking"] = False
         data.pop("thinking_token_budget",None)
