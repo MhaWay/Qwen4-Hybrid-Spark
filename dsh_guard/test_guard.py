@@ -14,7 +14,7 @@ class Settings(unittest.TestCase):
             ({},False,False),
             (dict(reasoning_effort='off'),False,False),
             (dict(reasoning_effort='none',chat_template_kwargs=dict(enable_thinking=True)),False,False),
-            (dict(reasoning_effort='high',enable_thinking=False),False,False),
+            (dict(reasoning_effort='high',enable_thinking=False),False,True),
             (dict(reasoning_effort='low'),False,True),
             (dict(reasoning_effort='high'),False,True),
             (dict(reasoning_effort='xhigh'),False,True),
@@ -33,6 +33,20 @@ class Settings(unittest.TestCase):
             r=configure(dict(reasoning_effort='xhigh',max_completion_tokens=limit))
             self.assertEqual(r['thinking_token_budget'],expected)
         self.assertEqual(configure(dict(reasoning_effort='high',thinking_token_budget=2048))['thinking_token_budget'],2048)
+
+    def test_nested_high(self):
+        for req in [dict(reasoning=dict(effort='high')),dict(reasoning_effort='high')]:
+            out=configure(dict(req,chat_template_kwargs=dict(enable_thinking=False)))
+            self.assertEqual(out['reasoning_effort'],'high')
+            self.assertTrue(out['chat_template_kwargs']['enable_thinking'])
+            self.assertEqual(out['thinking_token_budget'],32768)
+            self.assertNotIn('reasoning',out)
+
+    def test_stream_counts(self):
+        w=Watch(False)
+        for key in ('reasoning','reasoning_content'):
+            w.feed(dict(choices=[dict(delta={key:'abc'})]))
+        self.assertEqual(w.reason_chars,6)
 
     def test_dsh(self):
         self.assertEqual(configure({})['reasoning_effort'],'none')
