@@ -75,10 +75,10 @@ class Settings(unittest.TestCase):
         self.assertIsNone(Watch(True).feed({'choices':[{'delta':{'tool_calls':[{'arguments':'</think>'}]}}]}))
 
 class Streams(unittest.IsolatedAsyncioTestCase):
-    async def simulate(self,outputs,stream=True):
+    async def simulate(self,outputs,stream=True,effort="none"):
         calls=[]
         result=[]
-        async def receive(): return dict(type='http.request',body=b'{"model":"qwen4-35b"}')
+        async def receive(): return dict(type='http.request',body=json.dumps(dict(model="qwen4-35b",reasoning_effort=effort)).encode())
         async def send(e):result.append(e)
         async def app(scope,receive,send):
             seq=outputs[len(calls)]
@@ -94,6 +94,34 @@ class Streams(unittest.IsolatedAsyncioTestCase):
         await QwenGuard(app)(dict(type='http',method='POST',path='/v1/chat/completions',headers=[]),receive,send)
         self.assertEqual(sum(e['type']=='http.response.start' for e in result),1)
         return calls,result[0]['status'],b''.join(e.get('body',b'') for e in result)
+    async def test_cycles(self):
+        import random,string
+        rng=random.Random(42)
+        for size in (181,418,1024):
+            block="".join(rng.choices(string.ascii_letters,k=size))
+            seq="intro"+block*4
+            parts=[{"reasoning":seq[i:i+7]} for i in range(0,len(seq),7)]
+            parts.append({"reasoning":"!"*64})
+            calls,status,out=await self.simulate([parts,[{"content":"OK"}]],effort="low")
+            self.assertEqual([x["reasoning_effort"] for x in calls],["low","none"])
+            self.assertEqual(status,200)
+            self.assertNotIn(b"intro",out)
+
+    async def test_paragraphs(self):
+        lines=["I should consider the next step before choosing option "+k for k in "ABC"]
+        w=Watch(False)
+        text="".join(lines[i]+"\n\n" for i in [0,1,2,1,0,2,1,0])
+        self.assertEqual(w.feed({"choices":[{"message":{"reasoning":text}}]}),"repeated reasoning")
+        w=Watch(False)
+        for i in range(100):
+            self.assertIsNone(w.feed({"choices":[{"delta":{"reasoning":lines[0]+str(i)+"\n\n"}}]}))
+
+    async def test_reasoning_delivery(self):
+        seq=[{"reasoning":"normal thought " + str(i)} for i in range(120)]
+        calls,status,out=await self.simulate([seq+[{"content":"OK"}]],effort="low")
+        self.assertEqual(out.count(b"normal thought"),120)
+        self.assertEqual(len(calls),1)
+
     async def test_retry(self):
         for stream in (True,False):
             calls,status,out=await self.simulate([[{'content':'</think>'}],[{'content':'OK'}]],stream)
@@ -140,3 +168,4 @@ class Migration(unittest.TestCase):
                 self.assertEqual(('docker','start','old') in actions,failure)
                 self.assertNotIn(('docker','rm','-f','old'),actions)
                 self.assertEqual(candidate['HostConfig'],orig['HostConfig'])
+
