@@ -1,5 +1,7 @@
 """Opt-in DSH profile for the RadixArk vLLM chat endpoint."""
 import asyncio
+import time
+from collections import Counter
 import json
 import re
 import logging
@@ -68,6 +70,30 @@ def configure(body, retry=False):
             data[k]=v
     return data
 
+def looping(text):
+    # Four exact cycles, including cycles spanning multiple paragraphs.
+    if re.search(r"(.{30,180}?)\1{3}", text[-900:], re.S):
+        return True
+    # Long cycles: use a repeated anchor, then verify every character.
+    for i in range(0, len(text)-3*181, 32):
+        anchor=text[i:i+24]
+        j=text.find(anchor,i+181,i+1048)
+        while j>=0 and i+3*(j-i)<=len(text):
+            period=j-i
+            block=text[i:j]
+            if text[j:i+3*period]==block*2:
+                for start in range(max(0,i-31),i+1):
+                    if text[start:start+4*period]==text[start:start+period]*4:
+                        return True
+            j=text.find(anchor,j+1,i+1048)
+    # Count completed paragraphs only. Ignore short labels and lists.
+    parts=[p.strip().casefold() for p in re.split(r"\n\s*\n",text)[:-1]][-10:]
+    counts=Counter(p for p in parts if len(p)>=45)
+    repeated=sum(len(p)*n for p,n in counts.items() if n>=2)
+    return (len(parts)>=7 and max(counts.values(),default=0)>=3
+            and repeated>=400 and repeated>=0.85*sum(map(len,parts)))
+
+
 class Watch:
     def __init__(self, off):
         self.off=off
@@ -76,6 +102,8 @@ class Watch:
         self.checked=0
         self.reason_chars=0
         self.lead=True
+        self.history=""
+        self.scanned=0
 
     def feed(self,obj):
         for choice in obj.get("choices",[]):
@@ -95,13 +123,16 @@ class Watch:
             if len(self.content)>96:
                 self.lead=False
             self.reason=(self.reason+reason)[-1200:]
+            self.history=(self.history+reason)[-4352:]
             self.checked+=len(content)+len(reason)
             if self.checked>=64 or choice.get("finish_reason") or "message" in choice:
                 self.checked=0
                 for buf in (reason if len(reason)>1200 else self.reason,content if len(content)>1200 else self.content):
                     if len(META.findall(buf))>=5:
                         return "repeated self-instructions"
-                    if buf is self.reason and re.search(r"(.{30,180}?)\1{3}",buf,re.S):
+                if self.scanned!=self.reason_chars:
+                    self.scanned=self.reason_chars
+                    if looping(self.history):
                         return "repeated reasoning"
         return None
 
@@ -149,6 +180,8 @@ class QwenGuard:
                 await queue.put(None)
             task=asyncio.create_task(produce())
             pending=[]
+            pending_bytes=0
+            started=time.monotonic()
             sent=False
             inspect=False
             stream=False
@@ -182,8 +215,12 @@ class QwenGuard:
                     if failure:
                         return failure,sent,watch.tool
                     pending.append(event)
+                    pending_bytes+=len(event.get("body",b""))
                     if (not inspect or sent or watch.tool or len(watch.content)>=64
-                            or len(watch.reason)>=128 or len(pending)>64
+                            or (watch.off and len(pending)>64)
+                            or (not watch.off and bool(watch.content))
+                            or pending_bytes>=2**21 or len(pending)>=8192
+                            or time.monotonic()-started>=45
                             or (event["type"]=="http.response.body" and not event.get("more_body"))):
                         for e in pending: await send(e)
                         pending.clear()
@@ -216,3 +253,4 @@ class QwenGuard:
                 await send({"type":"http.response.start","status":502,"headers":[(b"content-type",b"application/json")]})
             await send({"type":"http.response.body","body":error})
             return
+
