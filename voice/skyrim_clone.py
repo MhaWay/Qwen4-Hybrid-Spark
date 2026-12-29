@@ -29,11 +29,35 @@ def convert(src,dst):
         w.writeframes(pcm)
     return dst.read_bytes()
 
-def trial(out,clips):
+def encoders():
+    import hashlib
+    folder=Path.home()/".cache/zonos3-reference"
+    folder.mkdir(parents=True,exist_ok=True)
+    flags=[]
+    for name,digest in [
+        ("zac-encoder","4c4335196486fd24cc56b24a40ac4548f8cc58a6400bce8e4af4e72160b18053"),
+        ("ssl-teacher","59e4f150e1ccdf54e6349b06605c2274f2262139678688025b6614f1393e415a")]:
+        p=folder/(name+".gguf")
+        tmp=p.with_suffix(".part")
+        if not p.exists():
+            subprocess.run(["curl","-fL","--retry","3","-C","-","-o",str(tmp),
+                "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/main/gguf/"+p.name],check=True)
+        src=p if p.exists() else tmp
+        h=hashlib.sha256()
+        with src.open("rb") as f:
+            for chunk in iter(lambda:f.read(4194304),b""): h.update(chunk)
+        if h.hexdigest()!=digest: raise RuntimeError("SHA256 mismatch: "+str(src))
+        if src!=p: tmp.rename(p)
+        flags+=["--"+name,"/refs/"+p.name]
+    return ["-v",str(folder)+":/refs:ro"],flags
+
+def trial(out,clips,reference=False):
+    z.HTTP.addheaders=[("X-TTS-Session-ID","skyrimnet")]
     page=['<!doctype html><meta charset=utf-8><title>Clonazione</title><style>body{background:#15232b;color:white;max-width:760px;margin:4% auto;font:18px system-ui}audio{vertical-align:middle}h2{color:#70e1bc}</style><h1>Clonazione in italiano</h1>',LINE]
     rows=[]
     for lang,clip in clips.items():
         page.append("<h2>"+lang+" · originale</h2>"+z.player(clip))
+        speaker={}
         body=dict(label="Veronica-"+lang,speaker_audio_base64=z.b64(clip),speaker_audio_name=lang+".wav")
         req=z.urllib.request.Request(z.URL+"speakers",json.dumps(body).encode(),{"Content-Type":"application/json","X-TTS-Session-ID":"skyrimnet"})
         try:
@@ -42,11 +66,17 @@ def trial(out,clips):
             print("Session skyrimnet",lang,speaker.get("id"),flush=True)
         except urllib.error.HTTPError as e:
             print("Registration failed",lang,e.code,e.read(300),flush=True)
-        for mode in ("embedding","reference","embedding-no-comma"):
+        modes=["embedding","embedding-no-comma"]
+        if reference: modes.append("reference")
+        for mode in modes:
             key=lang+"-"+mode
             try:
                 line=LINE.replace(",","") if mode.endswith("no-comma") else LINE
-                wav,stats=z.synth(line,dict(speaker_mode=mode.split("-")[0],speaker_audio_base64=z.b64(clip)),187936276,"it")
+                cached=bool(speaker.get("id")) and mode!="reference"
+                params=dict(speaker_embedding_id=speaker["id"]) if cached else dict(speaker_audio_base64=z.b64(clip))
+                params["speaker_mode"]=mode.split("-")[0]
+                wav,stats=z.synth(line,params,187936276,"it")
+                stats["cached_id"]=cached
                 (out/(key+".wav")).write_bytes(wav)
                 page.append("<p>"+mode+" "+z.player(wav)+"</p>")
             except urllib.error.HTTPError as e:
@@ -62,6 +92,10 @@ def trial(out,clips):
 
 def main():
     global IMAGE
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--reference",action="store_true",help="Fetch 5.58 GB of verified encoder weights and test reference cloning")
+    reference=parser.parse_args().reference
     files={}
     for lang in ("EN","ES","IT"):
         p=Path.home()/"zonos-cloning-test"/("voce-"+lang+".wav")
@@ -90,12 +124,13 @@ USER {user}
     out=Path.home()/time.strftime("skyrim-clone-%Y%m%d-%H%M%S")
     out.mkdir(mode=0o700)
     clips={k:prepare(p,out) for k,p in files.items()}
-    if not missing: return trial(out,clips)
+    if not missing and not reference: return trial(out,clips)
     args=info["Config"]["Cmd"]
     if args[0]!="/app/zonos3-server" or "--port" not in args or args[args.index("--port")+1]!="8090":
         raise RuntimeError("Unexpected server command")
     name="zonos-probe-"+uuid.uuid4().hex[:12]
-    cid=docker("run","-d","--name",name,"--gpus","all","-p","127.0.0.1::8090",IMAGE,*args)
+    mounts,flags=encoders() if reference else ([],[])
+    cid=docker("run","-d","--name",name,"--gpus","all","-p","127.0.0.1::8090",*mounts,IMAGE,*args,*flags)
     try:
         port=docker("port",cid,"8090/tcp").split(":")[-1]
         z.URL="http://127.0.0.1:"+port+"/v2/"
@@ -109,7 +144,7 @@ USER {user}
         if docker("inspect","-f","{{.State.Running}}",cid)!="true":
             subprocess.run(["docker","logs","--tail","20",cid])
             raise RuntimeError("Trial server failed")
-        trial(out,clips)
+        trial(out,clips,reference)
     finally:
         docker("rm","-f",cid)
 
