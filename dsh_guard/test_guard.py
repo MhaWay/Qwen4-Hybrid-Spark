@@ -64,7 +64,9 @@ class Settings(unittest.TestCase):
         self.assertTrue(r)
     def test_loops(self):
         for phrase in ('I should finish. Stop overthinking. I need to answer now. I should finalize. Let me finish.','Sto pensando troppo. Ora devo rispondere. Devo finire. Ora devo rispondere. Devo finire.'):
-            self.assertTrue(Watch(False).feed({'choices':[{'message':{'reasoning':phrase}}]}))
+            watch=Watch(False)
+            self.assertIsNone(watch.feed({'choices':[{'message':{'reasoning':phrase}}]}))
+            self.assertTrue(watch.loop_seen)
     def test_depth(self):
         s=dict(method='dflash',model='RadixArk/Qwen4-35B-A3B-Dflash2',kv_cache_dtype='bfloat16',num_speculative_tokens=3)
         args=['--speculative-config',json.dumps(s),'--kv-cache-dtype','nvfp4','--block-size','2304','--reasoning-effort-map','{"none":"off"}']
@@ -102,19 +104,29 @@ class Streams(unittest.IsolatedAsyncioTestCase):
             seq="intro"+block*4
             parts=[{"reasoning":seq[i:i+7]} for i in range(0,len(seq),7)]
             parts.append({"reasoning":"!"*64})
-            calls,status,out=await self.simulate([parts,[{"content":"OK"}]],effort="low")
-            self.assertEqual([x["reasoning_effort"] for x in calls],["low","none"])
+            with self.assertLogs("uvicorn.error",level="WARNING") as logs:
+                calls,status,out=await self.simulate([parts+[{"content":"OK"}]],effort="low")
+            self.assertEqual(len(calls),1)
             self.assertEqual(status,200)
-            self.assertNotIn(b"intro",out)
+            self.assertIn(b"OK",out)
+            self.assertNotIn(b"generation_error",out)
+            self.assertEqual(sum("continue_to_budget" in line for line in logs.output),1)
+
+    async def test_cycle_to_tool(self):
+        calls,status,out=await self.simulate([[{"reasoning":"abcde"*100},{"tool_calls":[{"id":"call_one"}]}]],effort="low")
+        self.assertEqual((len(calls),status,out.count(b"call_one")),(1,200,1))
 
     async def test_paragraphs(self):
         lines=["I should consider the next step before choosing option "+k for k in "ABC"]
         w=Watch(False)
         text="".join(lines[i]+"\n\n" for i in [0,1,2,1,0,2,1,0])
-        self.assertEqual(w.feed({"choices":[{"message":{"reasoning":text}}]}),"repeated reasoning")
+        self.assertIsNone(w.feed({"choices":[{"message":{"reasoning":text}}]}))
+        self.assertTrue(w.loop_seen)
         w=Watch(False)
         for i in range(100):
             self.assertIsNone(w.feed({"choices":[{"delta":{"reasoning":lines[0]+str(i)+"\n\n"}}]}))
+
+        self.assertFalse(w.loop_seen)
 
     async def test_reasoning_delivery(self):
         seq=[{"reasoning":"normal thought " + str(i)} for i in range(120)]
