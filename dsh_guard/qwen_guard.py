@@ -1,6 +1,5 @@
 """Opt-in DSH profile for the RadixArk vLLM chat endpoint."""
 import asyncio
-import time
 from collections import Counter
 import json
 import re
@@ -104,6 +103,7 @@ class Watch:
         self.lead=True
         self.history=""
         self.scanned=0
+        self.loop_seen=False
 
     def feed(self,obj):
         for choice in obj.get("choices",[]):
@@ -127,13 +127,14 @@ class Watch:
             self.checked+=len(content)+len(reason)
             if self.checked>=64 or choice.get("finish_reason") or "message" in choice:
                 self.checked=0
-                for buf in (reason if len(reason)>1200 else self.reason,content if len(content)>1200 else self.content):
-                    if len(META.findall(buf))>=5:
-                        return "repeated self-instructions"
-                if self.scanned!=self.reason_chars:
+                if len(META.findall(content if len(content)>1200 else self.content))>=5:
+                    return "repeated self-instructions"
+                if not self.loop_seen and self.scanned!=self.reason_chars:
                     self.scanned=self.reason_chars
-                    if looping(self.history):
-                        return "repeated reasoning"
+                    if len(META.findall(self.reason))>=5 or looping(self.history):
+                        # Only the sampler can end reasoning in the current request.
+                        self.loop_seen=True
+                        LOG.warning("Qwen guard: reasoning cycle chars=%d action=continue_to_budget",self.reason_chars)
         return None
 
 class QwenGuard:
@@ -181,7 +182,6 @@ class QwenGuard:
             task=asyncio.create_task(produce())
             pending=[]
             pending_bytes=0
-            started=time.monotonic()
             sent=False
             inspect=False
             stream=False
@@ -217,10 +217,7 @@ class QwenGuard:
                     pending.append(event)
                     pending_bytes+=len(event.get("body",b""))
                     if (not inspect or sent or watch.tool or len(watch.content)>=64
-                            or (watch.off and len(pending)>64)
-                            or (not watch.off and bool(watch.content))
-                            or pending_bytes>=2**21 or len(pending)>=8192
-                            or time.monotonic()-started>=45
+                            or len(watch.reason)>=128 or len(pending)>64 or pending_bytes>=2**21
                             or (event["type"]=="http.response.body" and not event.get("more_body"))):
                         for e in pending: await send(e)
                         pending.clear()
