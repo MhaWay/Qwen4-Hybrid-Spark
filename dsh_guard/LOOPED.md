@@ -19,7 +19,7 @@ After power loss or SIGKILL run --rollback manually. Docker images are retained.
 
 The launch keeps the guard's context, KV bytes, Engram and DFlash2 settings.
 Extra passes may exceed the KV budget. No silent reduction of context.
-The plugin uses the causal LM architecture and defaults to decode-only
+The trial registers the looped conditional generation class under the native Qwen4MoeForConditionalGeneration key for QSA NVFP4 and defaults to decode-only
 graphs if compilation was unspecified. Validate text serving first.
 Multimodal support is unverified. Only one depth is active per process.
 For single-choice chat, loop_passes or loop_effort may assert the active

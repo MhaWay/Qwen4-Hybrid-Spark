@@ -19,6 +19,8 @@ class LoopTests(unittest.TestCase):
             self.assertIn(spec,cfg["Cmd"])
             self.assertIn("1048576",cfg["Cmd"])
             self.assertNotIn("--hf-overrides",args)
+            self.assertNotIn("--hf-overrides",cfg["Cmd"])
+            self.assertIn("SPARK_LOOP_NATIVE=1",cfg["Env"])
         with self.assertRaises(RuntimeError): l.payload(old,"candidate",4)
 
     def test_patch_rejects_drift(self):
@@ -58,3 +60,18 @@ class LoopTests(unittest.TestCase):
             self.assertEqual(row["ttft"],1)
             self.assertEqual(row["decode_tps"],20)
             self.assertEqual(row["seconds"],2)
+
+    def test_native_registry(self):
+        from unittest.mock import Mock
+        import os
+        src = "def register():\n    if True:\n        _register_qwen4_vllm_config_maps()\n"
+        registry = Mock()
+        scope = dict(os=os, ModelRegistry=registry, _register_qwen4_vllm_config_maps=Mock())
+        exec(l.patch_registry(src), scope)
+        for enabled in ("0","1"):
+            with patch.dict(os.environ, SPARK_LOOP_NATIVE=enabled):
+                scope["register"]()
+            self.assertEqual(registry.register_model.call_count,int(enabled))
+        registry.register_model.assert_called_once_with(
+            "Qwen4MoeForConditionalGeneration",
+            "vllm_looped_qwen38.modeling_looped_qwen4_exp:LoopedQwen4MoeForConditionalGeneration")

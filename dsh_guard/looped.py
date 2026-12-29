@@ -65,6 +65,22 @@ def patch(src):
     return src
 
 
+def patch_registry(src):
+    # QSA checks the HF architecture. Keep the native multimodal config
+    # and select the plugin implementation only inside our trial processes.
+    anchor = '        _register_qwen4_vllm_config_maps()'
+    check(src.count(anchor) == 1, "Unexpected plugin registration")
+    src = src.replace(anchor, anchor + """
+        if os.environ.get("SPARK_LOOP_NATIVE") == "1":
+            ModelRegistry.register_model(
+                "Qwen4MoeForConditionalGeneration",
+                "vllm_looped_qwen38.modeling_looped_qwen4_exp:LoopedQwen4MoeForConditionalGeneration",
+            )
+""")
+    compile(src, "loop_registry", "exec")
+    return src
+
+
 def prepare(tmp, old):
     root = tmp / "source"
     cmd("git", "init", "-q", str(root))
@@ -74,6 +90,8 @@ def prepare(tmp, old):
     package = root / "vllm_looped_qwen38"
     module = package / "vllm_looped_qwen38/modeling_looped_qwen4_exp.py"
     module.write_text(patch(module.read_text()))
+    init = module.with_name("__init__.py")
+    init.write_text(patch_registry(init.read_text()))
     for suffix in (".json", ".safetensors"):
         name = CKPT + suffix
         url = f"https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B/resolve/{ADAPTER}/{name}"
@@ -90,9 +108,9 @@ RUN python3 -c "from safetensors import safe_open; f=safe_open('/opt/spark_loop/
     subprocess.run(["docker","build","--iidfile",str(tmp/"image"),"-f",
                     "Dockerfile.spark","."],cwd=package,check=True)
     image = (tmp / "image").read_text().strip()
-    cmd("docker","run","--rm","--network=none","--gpus","all","--entrypoint","python3",image,
+    cmd("docker","run","--rm","--network=none","--gpus","all","-e","SPARK_LOOP_NATIVE=1","--entrypoint","python3",image,
         "-c","import vllm_looped_qwen38 as p; p.register(); "
-        "from vllm_looped_qwen38.modeling_looped_qwen4_exp import LoopedQwen4MoeForCausalLM")
+        "from vllm_looped_qwen38.modeling_looped_qwen4_exp import LoopedQwen4MoeForConditionalGeneration")
     return image
 
 
@@ -104,14 +122,13 @@ def payload(old, image, depth):
     g.guarded_cmd(args, None)
     check(not any(x.split("=")[0] in ("--hf-overrides","--tokenizer-mode") for x in args),
           "Unexpected architecture/tokenizer override")
-    args.extend(["--hf-overrides",'{"architectures":["LoopedQwen4MoeForCausalLM"]}',
-                 "--tokenizer-mode","qwen4"])
+    args.extend(["--tokenizer-mode","qwen4"])
     if not any(x.startswith("--compilation-config") or x=="--enforce-eager" for x in args):
         args.extend(["--compilation-config",'{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY"}'])
     env = dict(x.split("=",1) for x in cfg["Env"])
     if "VLLM_PLUGINS" in env:
         env["VLLM_PLUGINS"] = (env["VLLM_PLUGINS"] + ",looped_qwen38").strip(",")
-    env.update(VLLM_LOOPED_NUM_PASSES=str(depth), VLLM_LOOPED_CONTROL_T1="0",
+    env.update(SPARK_LOOP_NATIVE="1", VLLM_LOOPED_NUM_PASSES=str(depth), VLLM_LOOPED_CONTROL_T1="0",
                VLLM_LOOPED_CKPT=f"/opt/spark_loop/{CKPT}.safetensors",
                VLLM_LOOPED_CD_OMEGA="0.0", VLLM_LOOPED_CD_REF="first")
     cfg["Env"] = [k+"="+v for k,v in env.items()]
